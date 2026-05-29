@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Linuxコマンド 確認問題</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+      background-color: #f4f6f9;
+      color: #333;
+      padding: 40px 20px;
+    }
+    h1 { text-align: center; font-size: 1.6rem; margin-bottom: 8px; color: #1a1a2e; }
+    .subtitle { text-align: center; font-size: 0.9rem; color: #666; margin-bottom: 40px; }
+    .progress-bar-wrap {
+      max-width: 700px; margin: 0 auto 32px auto;
+      background: #dde3ee; border-radius: 999px; height: 12px; overflow: hidden;
+    }
+    .progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, #2e4a7a, #4e7fc4);
+      border-radius: 999px; transition: width 0.4s ease; width: 0%;
+    }
+    .progress-label { text-align: center; font-size: 0.85rem; color: #666; margin-bottom: 6px; }
+    .quiz-card {
+      background: #fff; border-radius: 14px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.09);
+      padding: 32px 36px; max-width: 700px;
+      margin: 0 auto 28px auto; display: none;
+      animation: fadeIn 0.35s ease;
+    }
+    .quiz-card.active { display: block; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .q-header { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+    .q-badge {
+      background: #2e4a7a; color: #fff; font-size: 0.8rem;
+      font-weight: bold; padding: 4px 12px; border-radius: 999px; white-space: nowrap;
+    }
+    .q-category { font-size: 0.82rem; color: #888; }
+    .q-text { font-size: 1.05rem; font-weight: bold; line-height: 1.7; margin-bottom: 24px; color: #1a1a2e; }
+    .choices { display: flex; flex-direction: column; gap: 12px; }
+    .choice-btn {
+      display: flex; align-items: center; gap: 14px;
+      padding: 14px 18px; border: 2px solid #cdd5e0;
+      border-radius: 10px; background: #f8fafd; cursor: pointer;
+      font-size: 0.97rem; font-family: inherit; text-align: left;
+      transition: border-color 0.2s, background 0.2s, transform 0.1s; color: #1a1a2e;
+    }
+    .choice-btn:hover:not(:disabled) {
+      border-color: #2e4a7a; background: #eef2fb; transform: translateX(4px);
+    }
+    .choice-btn:disabled { cursor: default; }
+    .choice-btn .label {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 30px; height: 30px; border-radius: 50%; background: #e0e6f0;
+      font-weight: bold; font-size: 0.88rem; flex-shrink: 0;
+      transition: background 0.2s, color 0.2s; color: #2e4a7a;
+    }
+    .choice-btn.correct { border-color: #27ae60; background: #eafaf1; }
+    .choice-btn.correct .label { background: #27ae60; color: #fff; }
+    .choice-btn.incorrect { border-color: #e74c3c; background: #fdf0ef; }
+    .choice-btn.incorrect .label { background: #e74c3c; color: #fff; }
+    .choice-btn.reveal-correct { border-color: #27ae60; background: #eafaf1; opacity: 0.7; }
+    .choice-btn.reveal-correct .label { background: #27ae60; color: #fff; }
+    .feedback {
+      display: none; margin-top: 22px; padding: 18px 20px;
+      border-radius: 10px; font-size: 0.95rem; line-height: 1.7;
+      animation: fadeIn 0.3s ease;
+    }
+    .feedback.show { display: block; }
+    .feedback.correct-fb { background: #eafaf1; border-left: 5px solid #27ae60; }
+    .feedback.incorrect-fb { background: #fdf0ef; border-left: 5px solid #e74c3c; }
+    .feedback .fb-title {
+      font-weight: bold; font-size: 1rem; margin-bottom: 8px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .feedback .fb-title.ok { color: #27ae60; }
+    .feedback .fb-title.ng { color: #e74c3c; }
+    .feedback .fb-answer {
+      background: #fff; border-radius: 6px; padding: 10px 14px;
+      margin: 10px 0; font-family: "Courier New", monospace;
+      font-size: 0.93rem; border: 1px solid #ddd;
+    }
+    .feedback .fb-desc { color: #444; font-size: 0.92rem; }
+    code {
+      background: #eef1f7; padding: 2px 6px; border-radius: 4px;
+      font-family: "Courier New", monospace; font-size: 0.9rem;
+    }
+    .result-card {
+      display: none; background: #fff; border-radius: 14px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.09);
+      padding: 40px 36px; max-width: 700px; margin: 0 auto;
+      text-align: center; animation: fadeIn 0.4s ease;
+    }
+    .result-card.active { display: block; }
+    .result-card h2 { font-size: 1.5rem; color: #1a1a2e; margin-bottom: 10px; }
+    .score-circle {
+      width: 140px; height: 140px; border-radius: 50%;
+      background: linear-gradient(135deg, #2e4a7a, #4e7fc4);
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; margin: 24px auto; color: #fff;
+      box-shadow: 0 4px 16px rgba(46,74,122,0.3);
+    }
+    .score-circle .score-num { font-size: 2.4rem; font-weight: bold; line-height: 1; }
+    .score-circle .score-total { font-size: 0.9rem; opacity: 0.85; }
+    .score-msg { font-size: 1.05rem; color: #555; margin-bottom: 28px; }
+    .result-list { text-align: left; margin-bottom: 28px; }
+    .result-list table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    .result-list th {
+      background: #e8edf5; padding: 8px 12px;
+      border: 1px solid #cdd5e0; color: #2e4a7a;
+    }
+    .result-list td { padding: 8px 12px; border: 1px solid #cdd5e0; vertical-align: middle; }
+    .mark-ok { color: #27ae60; font-weight: bold; font-size: 1.1rem; }
+    .mark-ng { color: #e74c3c; font-weight: bold; font-size: 1.1rem; }
+    .btn-restart {
+      padding: 14px 44px; font-size: 1rem; background: #2e4a7a;
+      color: #fff; border: none; border-radius: 10px; cursor: pointer; transition: background 0.2s;
+    }
+    .btn-restart:hover { background: #1e3460; }
+  </style>
+</head>
+<body>
+
+<h1>Linux コマンド 確認問題</h1>
+<p class="subtitle">四択形式 | 全29問 — 選択すると即座に解説が表示されます</p>
+<p class="progress-label" id="progress-label">問題 1 / 29</p>
+<div class="progress-bar-wrap">
+  <div class="progress-bar" id="progress-bar"></div>
+</div>
+<div id="quiz-container"></div>
+<div class="result-card" id="result-card">
+  <h2>お疲れさまでした！</h2>
+  <div class="score-circle">
+    <span class="score-num" id="score-num">0</span>
+    <span class="score-total" id="score-total">/ 29 点</span>
+  </div>
+  <p class="score-msg" id="score-msg"></p>
+  <div class="result-list" id="result-list"></div>
+  <button class="btn-restart" onclick="restartQuiz()">もう一度挑戦する</button>
+</div>
+
+<script>
+var allQuestions = [
+  {
+    category: "ファイル／ディレクトリの基本操作",
+    question: "ファイルの内容をターミナルに表示するコマンドはどれか？",
+    choices: ["cat ファイル名", "ls -al", "pwd", "mv ファイルA ファイルB"],
+    answer: 0,
+    explanation: "<code>cat ファイル名</code> はファイルの内容を表示するコマンドです。<br><code>ls -al</code> は詳細一覧、<code>pwd</code> は現在地のパス表示、<code>mv</code> は移動／名前変更に使います。"
+  },
+  {
+    category: "ファイル／ディレクトリの基本操作",
+    question: "指定したディレクトリに移動するコマンドはどれか？",
+    choices: ["pwd", "mkdir ディレクトリ名", "cd ディレクトリ名", "ls -al"],
+    answer: 2,
+    explanation: "<code>cd ディレクトリ名</code> は指定したディレクトリに移動するコマンドです。<br><code>pwd</code> は現在のディレクトリのパスを表示し、<code>mkdir</code> は新規ディレクトリの作成に使います。"
+  },
+  {
+    category: "ファイル／ディレクトリの基本操作",
+    question: "カレントディレクトリの絶対パスを表示するコマンドはどれか？",
+    choices: ["cat ファイル名", "pwd", "ls -al", "cd ディレクトリ名"],
+    answer: 1,
+    explanation: "<code>pwd</code>（Print Working Directory）はカレントディレクトリの絶対パスを表示するコマンドです。"
+  },
+  {
+    category: "ファイル／ディレクトリの基本操作",
+    question: "ファイルAをディレクトリBにコピーするコマンドはどれか？",
+    choices: ["mv ファイルA ディレクトリB", "cp ファイルA ファイルB", "cp ファイルA ディレクトリB", "cat ファイルA"],
+    answer: 2,
+    explanation: "<code>cp ファイルA ディレクトリB</code> はファイルAをディレクトリBにコピーします。<br><code>cp ファイルA ファイルB</code> はファイルAをファイルBという名前でコピーし、<code>mv</code> は移動に使います。"
+  },
+  {
+    category: "ファイル／ディレクトリの基本操作",
+    question: "新しいディレクトリを作成するコマンドはどれか？",
+    choices: ["rm -r ディレクトリ名", "cd ディレクトリ名", "touch ディレクトリ名", "mkdir ディレクトリ名"],
+    answer: 3,
+    explanation: "<code>mkdir ディレクトリ名</code> は新しいディレクトリを作成するコマンドです。<br><code>rm -r</code> はディレクトリの削除、<code>cd</code> は移動に使います。"
+  },
+  {
+    category: "ファイル／ディレクトリの基本操作",
+    question: "ファイルを削除するコマンドはどれか？",
+    choices: ["rm -r ディレクトリ名", "rm ファイル名", "mv ファイルA ファイルB", "cp ファイルA ファイルB"],
+    answer: 1,
+    explanation: "<code>rm ファイル名</code> はファイルを削除するコマンドです。<br><code>rm -r ディレクトリ名</code> はディレクトリを再帰的に削除する場合に使います。"
+  },
+  {
+    category: "ファイル／ディレクトリの基本操作",
+    question: "ディレクトリを削除するコマンドはどれか？",
+    choices: ["rm ファイル名", "rmdir -f ディレクトリ名", "rm -r ディレクトリ名", "del ディレクトリ名"],
+    answer: 2,
+    explanation: "<code>rm -r ディレクトリ名</code> はディレクトリを削除するコマンドです。<code>-r</code>（recursive）オプションにより中身ごと再帰的に削除します。"
+  },
+  {
+    category: "ファイル／ディレクトリの基本操作",
+    question: "ファイルAをファイルBという名前に変更するコマンドはどれか？",
+    choices: ["cp ファイルA ファイルB", "rename ファイルA ファイルB", "mv ファイルA ファイルB", "cd ファイルA ファイルB"],
+    answer: 2,
+    explanation: "<code>mv ファイルA ファイルB</code> はファイルAをファイルBに移動する（名前を変更する）コマンドです。<br><code>cp</code> はコピーなので元ファイルが残ります。"
+  },
+  {
+    category: "ファイル／ディレクトリの基本操作",
+    question: "カレントディレクトリの隠しファイルを含む詳細な一覧を表示するコマンドはどれか？",
+    choices: ["ls", "ls -l", "ls -al", "cat -al"],
+    answer: 2,
+    explanation: "<code>ls -al</code> はカレントディレクトリの隠し属性（<code>-a</code>）を含めて、詳細情報（<code>-l</code>）を表示するコマンドです。"
+  },
+  {
+    category: "ファイル／ディレクトリの基本操作",
+    question: "文字列をファイルAに書き込むコマンドはどれか？",
+    choices: ["cat '文字列' > ファイルA", "echo '文字列' > ファイルA", "write '文字列' > ファイルA", "mv '文字列' ファイルA"],
+    answer: 1,
+    explanation: "<code>echo '文字列' > ファイルA</code> は文字列をファイルAに書き込むコマンドです。<br><code>&gt;</code> はリダイレクト記号で、コマンドの出力をファイルに書き込みます。"
+  },
+  {
+    category: "ユーザー管理",
+    question: "新しいグループを作成するコマンドはどれか？",
+    choices: ["groupdel グループ名", "groupadd グループ名", "groups グループ名", "useradd グループ名"],
+    answer: 1,
+    explanation: "<code>groupadd グループ名</code> は新しいグループを作成するコマンドです。<br><code>groupdel</code> はグループの削除、<code>groups</code> は所属グループの確認に使います。"
+  },
+  {
+    category: "ユーザー管理",
+    question: "グループを削除するコマンドはどれか？",
+    choices: ["userdel グループ名", "groupdel グループ名", "groupadd グループ名", "groups グループ名"],
+    answer: 1,
+    explanation: "<code>groupdel グループ名</code> はグループを削除するコマンドです。<br><code>userdel</code> はユーザーの削除に使います。"
+  },
+  {
+    category: "ユーザー管理",
+    question: "ユーザーの所属グループを確認するコマンドはどれか？",
+    choices: ["passwd ユーザー名", "id ユーザー名", "groups ユーザー名", "groupadd ユーザー名"],
+    answer: 2,
+    explanation: "<code>groups ユーザー名</code> は指定したユーザーの所属グループを確認するコマンドです。"
+  },
+  {
+    category: "ユーザー管理",
+    question: "指定したユーザーのパスワードを変更するコマンドはどれか？",
+    choices: ["useradd ユーザー名", "usermod ユーザー名", "passwd ユーザー名", "chown ユーザー名"],
+    answer: 2,
+    explanation: "<code>passwd ユーザー名</code> は指定したユーザーのパスワードを変更するコマンドです。"
+  },
+  {
+    category: "ユーザー管理",
+    question: "新しいユーザーを作成するコマンドはどれか？",
+    choices: ["userdel ユーザー名", "usermod ユーザー名", "addgroup ユーザー名", "useradd ユーザー名"],
+    answer: 3,
+    explanation: "<code>useradd ユーザー名</code> は新しいユーザーを作成するコマンドです。<br><code>userdel</code> はユーザーの削除に使います。"
+  },
+  {
+    category: "ユーザー管理",
+    question: "ユーザーを削除するが、ホームディレクトリは残すコマンドはどれか？",
+    choices: ["userdel -r ユーザー名", "userdel ユーザー名", "usermod -d ユーザー名", "rm ユーザー名"],
+    answer: 1,
+    explanation: "<code>userdel ユーザー名</code> はユーザーを削除しますがホームディレクトリは残ります。<br>ホームディレクトリごと削除したい場合は <code>userdel -r ユーザー名</code> を使います。"
+  },
+  {
+    category: "ユーザー管理",
+    question: "指定したユーザーをホームディレクトリごと削除するコマンドはどれか？",
+    choices: ["userdel ユーザー名", "userdel -f ユーザー名", "userdel -r ユーザー名", "rm -r ユーザー名"],
+    answer: 2,
+    explanation: "<code>userdel -r ユーザー名</code> は指定したユーザーをホームディレクトリごと削除するコマンドです。<br><code>-r</code> オプションがなければホームディレクトリは残ります。"
+  },
+  {
+    category: "パーミッション管理",
+    question: "ファイルの所有グループを変更するコマンドはどれか？",
+    choices: ["chmod グループ名 ファイル名", "chown グループ名 ファイル名", "chgrp グループ名 ファイル名", "usermod グループ名 ファイル名"],
+    answer: 2,
+    explanation: "<code>chgrp グループ名 ファイル名</code> はファイルの所有グループを変更するコマンドです。<br><code>chown</code> は所有ユーザーの変更、<code>chmod</code> はアクセス権の変更に使います。"
+  },
+  {
+    category: "パーミッション管理",
+    question: "ファイルのアクセス権（パーミッション）を変更するコマンドはどれか？",
+    choices: ["chgrp アクセス権 ファイル名", "chmod アクセス権 ファイル名", "chown アクセス権 ファイル名", "usermod アクセス権 ファイル名"],
+    answer: 1,
+    explanation: "<code>chmod アクセス権 ファイル名</code> はファイルのアクセス権を変更するコマンドです。<br>例：<code>chmod 755 script.sh</code> のように数値またはシンボルで指定します。"
+  },
+  {
+    category: "パーミッション管理",
+    question: "ユーザーを指定したグループに所属させるコマンドはどれか？",
+    choices: ["groupadd -G グループ名 ユーザー名", "useradd -G グループ名 ユーザー名", "usermod -G グループ名 ユーザー名", "chgrp グループ名 ユーザー名"],
+    answer: 2,
+    explanation: "<code>usermod -G グループ名 ユーザー名</code> はユーザーをグループに所属させるコマンドです。<br>既存グループに追加する場合は <code>-a</code> オプションを組み合わせて <code>usermod -aG グループ名 ユーザー名</code> とする必要があります。"
+  },
+  {
+    category: "パーミッション管理",
+    question: "usermod -G でグループを追加する際、既存グループへの追加に必要なオプションはどれか？",
+    choices: ["-r", "-f", "-a", "-d"],
+    answer: 2,
+    explanation: "<code>-a</code>（append）オプションを付けることで、既存のグループ所属を保持したまま新しいグループに追加できます。<br><code>-a</code> なしで <code>-G</code> を使うと、既存のグループ所属が上書きされてしまいます。"
+  },
+  {
+    category: "その他",
+    question: "現在のセッションからログアウトするコマンドはどれか？",
+    choices: ["logout", "quit", "exit", "shutdown -h now"],
+    answer: 2,
+    explanation: "<code>exit</code> はログアウトするコマンドです。<br><code>shutdown -h now</code> はシステム自体を終了するコマンドで、ログアウトとは異なります。"
+  },
+  {
+    category: "その他",
+    question: "コマンドのマニュアルを表示するコマンドはどれか？",
+    choices: ["help コマンド", "info コマンド", "man コマンド", "--help コマンド"],
+    answer: 2,
+    explanation: "<code>man コマンド</code>（manual）はコマンドのマニュアルを表示するコマンドです。<br>例：<code>man ls</code> と入力すると <code>ls</code> コマンドの詳細な説明が表示されます。"
+  },
+  {
+    category: "その他",
+    question: "ただちにシステムを終了するコマンドはどれか？",
+    choices: ["exit", "reboot now", "halt -h now", "shutdown -h now"],
+    answer: 3,
+    explanation: "<code>shutdown -h now</code> はただちにシステムを終了するコマンドです。<br><code>-h</code> はhalt（停止）、<code>now</code> は即時実行を意味します。"
+  },
+  {
+    category: "総合",
+    question: "次のうち、ファイルを移動するのではなくコピーするコマンドはどれか？",
+    choices: ["mv ファイルA ディレクトリB", "cp ファイルA ディレクトリB", "rm ファイルA", "cd ディレクトリB"],
+    answer: 1,
+    explanation: "<code>cp ファイルA ディレクトリB</code> はファイルAをディレクトリBにコピーします（元ファイルは残ります）。<br><code>mv</code> は移動なので元の場所からなくなります。"
+  },
+  {
+    category: "総合",
+    question: "userdel と userdel -r の違いとして正しい説明はどれか？",
+    choices: [
+      "どちらもホームディレクトリごと削除する",
+      "userdel はユーザーのみ削除し、userdel -r はホームディレクトリごと削除する",
+      "userdel -r はユーザーのみ削除し、userdel はホームディレクトリごと削除する",
+      "どちらもホームディレクトリは残す"
+    ],
+    answer: 1,
+    explanation: "<code>userdel ユーザー名</code> はユーザーを削除しますがホームディレクトリは残ります。<br><code>userdel -r ユーザー名</code> はユーザーをホームディレクトリごと削除します。"
+  },
+  {
+    category: "総合",
+    question: "次のうち、ディレクトリを対象とするコマンドの組み合わせとして正しいものはどれか？",
+    choices: [
+      "mkdir・rm -r・cd",
+      "cat・chmod・passwd",
+      "echo・groups・man",
+      "ls -al・rm ファイル名・cp"
+    ],
+    answer: 0,
+    explanation: "<code>mkdir</code>（ディレクトリ作成）・<code>rm -r</code>（ディレクトリ削除）・<code>cd</code>（ディレクトリ移動）はいずれもディレクトリを直接対象とするコマンドです。"
+  },
+  {
+    category: "総合",
+    question: "次のコマンドのうち、パーミッション管理に関係しないコマンドはどれか？",
+    choices: ["chgrp", "chmod", "usermod -G", "groupdel"],
+    answer: 3,
+    explanation: "<code>groupdel</code> はグループを削除するユーザー管理コマンドであり、パーミッション管理には関係しません。<br><code>chgrp</code>・<code>chmod</code>・<code>usermod -G</code> はパーミッション管理に関わります。"
+  },
+  {
+    category: "総合",
+    question: "ファイルAをファイルBとしてコピーする（元ファイルと別名で保存する）コマンドはどれか？",
+    choices: ["mv ファイルA ファイルB", "cp ファイルA ファイルB", "cat ファイルA ファイルB", "rm ファイルA ファイルB"],
+    answer: 1,
+    explanation: "<code>cp ファイルA ファイルB</code> はファイルAをファイルBという名前でコピーするコマンドです。<br>元のファイルAはそのまま残ります。"
+  }
+];
+
+var questions = [];
+var currentIndex = 0;
+var score = 0;
+var results = [];
+
+function shuffle(arr) {
+  var a = arr.slice();
+  for (var i = a.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+  }
+  return a;
+}
+
+function initQuiz() {
+  questions = shuffle(allQuestions).map(function(q) {
+    var indexed = q.choices.map(function(c, i) { return { text: c, origIndex: i }; });
+    var shuffled = shuffle(indexed);
+    var newAnswer = -1;
+    for (var k = 0; k < shuffled.length; k++) {
+      if (shuffled[k].origIndex === q.answer) { newAnswer = k; break; }
+    }
+    return {
+      category: q.category,
+      question: q.question,
+      explanation: q.explanation,
+      shuffledChoices: shuffled.map(function(c) { return c.text; }),
+      shuffledAnswer: newAnswer
+    };
+  });
+  currentIndex = 0;
+  score = 0;
+  results = [];
+}
+
+function renderAll() {
+  var container = document.getElementById('quiz-container');
+  container.innerHTML = '';
+  var labels = ['A', 'B', 'C', 'D'];
+  for (var idx = 0; idx < questions.length; idx++) {
+    var q = questions[idx];
+    var card = document.createElement('div');
+    card.className = 'quiz-card' + (idx === 0 ? ' active' : '');
+    card.id = 'card-' + idx;
+    var choicesHTML = '';
+    for (var ci = 0; ci < q.shuffledChoices.length; ci++) {
+      choicesHTML +=
+        '<button class="choice-btn" onclick="selectAnswer(' + idx + ',' + ci + ')" id="btn-' + idx + '-' + ci + '">' +
+          '<span class="label">' + labels[ci] + '</span>' + q.shuffledChoices[ci] +
+        '</button>';
+    }
+    card.innerHTML =
+      '<div class="q-header">' +
+        '<span class="q-badge">Q' + (idx + 1) + ' / ' + questions.length + '</span>' +
+        '<span class="q-category">' + q.category + '</span>' +
+      '</div>' +
+      '<p class="q-text">' + q.question + '</p>' +
+      '<div class="choices">' + choicesHTML + '</div>' +
+      '<div class="feedback" id="feedback-' + idx + '"></div>';
+    container.appendChild(card);
+  }
+  updateProgress();
+}
+
+function updateProgress() {
+  var pct = (currentIndex / questions.length) * 100;
+  document.getElementById('progress-bar').style.width = pct + '%';
+  document.getElementById('progress-label').textContent =
+    currentIndex < questions.length
+      ? '問題 ' + (currentIndex + 1) + ' / ' + questions.length
+      : '全問終了！';
+}
+
+function selectAnswer(qIdx, choiceIdx) {
+  var q = questions[qIdx];
+  var isCorrect = (choiceIdx === q.shuffledAnswer);
+  for (var i = 0; i < 4; i++) {
+    var b = document.getElementById('btn-' + qIdx + '-' + i);
+    if (b) b.disabled = true;
+  }
+  var selectedBtn = document.getElementById('btn-' + qIdx + '-' + choiceIdx);
+  var correctBtn  = document.getElementById('btn-' + qIdx + '-' + q.shuffledAnswer);
+  if (isCorrect) {
+    selectedBtn.classList.add('correct');
+    score++;
+  } else {
+    selectedBtn.classList.add('incorrect');
+    correctBtn.classList.add('reveal-correct');
+  }
+  results.push({ q: q.question, correct: isCorrect, answer: q.shuffledChoices[q.shuffledAnswer] });
+  var fb = document.getElementById('feedback-' + qIdx);
+  fb.className = 'feedback show ' + (isCorrect ? 'correct-fb' : 'incorrect-fb');
+  fb.innerHTML =
+    '<div class="fb-title ' + (isCorrect ? 'ok' : 'ng') + '">' +
+      (isCorrect ? '&#9989; 正解！' : '&#10060; 不正解') +
+    '</div>' +
+    '<div class="fb-answer">正解：' + q.shuffledChoices[q.shuffledAnswer] + '</div>' +
+    '<div class="fb-desc">' + q.explanation + '</div>';
+  setTimeout(function() {
+    currentIndex++;
+    updateProgress();
+    if (currentIndex < questions.length) {
+      var nextCard = document.getElementById('card-' + currentIndex);
+      nextCard.classList.add('active');
+      nextCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } else {
+      showResult();
+    }
+  }, 900);
+}
+
+function showResult() {
+  document.getElementById('score-num').textContent = score;
+  document.getElementById('score-total').textContent = '/ ' + questions.length + ' 点';
+  var pct = Math.round(score / questions.length * 100);
+  var msg = '';
+  if (pct === 100)    msg = '満点！完璧です！';
+  else if (pct >= 80) msg = '優秀！よく理解できています。';
+  else if (pct >= 60) msg = 'もう一息！苦手なコマンドを復習しましょう。';
+  else                msg = '復習が必要です。もう一度挑戦してみましょう！';
+  document.getElementById('score-msg').textContent = msg;
+  var tbody = '';
+  for (var i = 0; i < results.length; i++) {
+    var r = results[i];
+    tbody +=
+      '<tr>' +
+        '<td>Q' + (i + 1) + '</td>' +
+        '<td>' + r.q + '</td>' +
+        '<td class="' + (r.correct ? 'mark-ok' : 'mark-ng') + '">' + (r.correct ? '○' : '✗') + '</td>' +
+        '<td><code>' + r.answer + '</code></td>' +
+      '</tr>';
+  }
+  document.getElementById('result-list').innerHTML =
+    '<table>' +
+      '<thead><tr><th>#</th><th>問題</th><th>正誤</th><th>正解</th></tr></thead>' +
+      '<tbody>' + tbody + '</tbody>' +
+    '</table>';
+  var rc = document.getElementById('result-card');
+  rc.classList.add('active');
+  rc.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function restartQuiz() {
+  document.getElementById('result-card').classList.remove('active');
+  initQuiz();
+  renderAll();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+initQuiz();
+renderAll();
+</script>
+</body>
+</html>
